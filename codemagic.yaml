@@ -17,5 +17,33 @@ workflows:
           xcodebuild -project ios/WrongAngle.xcodeproj -scheme WrongAngle -sdk iphoneos -configuration Release -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO build
     artifacts:
       - build/ios/Build/Products/Release-iphoneos/*.app
-
-
+  wrong-angle-ios-upload:
+    name: Wrong Angle signed App Store build
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    integrations:
+      app_store_connect: Codemagic
+    environment:
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.angleparty.wrongangle
+    scripts:
+      - name: Generate Xcode project
+        script: |
+          unzip -oq WrongAngle-source.zip
+          cd ios
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen generate
+      - name: Apply signing profile
+        script: xcode-project use-profiles
+      - name: Export signed IPA
+        script: xcode-project build-ipa --project ios/WrongAngle.xcodeproj --scheme WrongAngle
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false
